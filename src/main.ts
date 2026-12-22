@@ -1,6 +1,33 @@
 import './styles.css';
-import bank from './questions';
-type Q = (typeof bank)[number];
+import legacy from './questions';
+import { vocabulary, legacyReadings, type ExamSource } from './exam-data';
+
+type Q = { id:number; cat:string; q:string; a:string; wrong:string[]; exp:string; level:string; term:string; reading:string; sources:ExamSource[]; kind:'legacy'|'reading'|'meaning' };
+const keyOf = (cat:string,term:string) => cat+'|'+term;
+const byTerm = new Map(vocabulary.map(v=>[keyOf(v.cat,v.term),v]));
+const readings:Record<string,string> = {...legacyReadings};
+for(const v of vocabulary) if(v.cat==='四字熟語') readings[v.term]=v.reading;
+const base:Q[] = legacy.map(q=>{
+  const term=q.cat==='漢字'&&q.q.endsWith('の読み')?q.q.slice(1,q.q.indexOf('】')):q.a;
+  const v=byTerm.get(keyOf(q.cat,term));
+  const fixed=q.id===49?{...q,wrong:['異口同音','一意専心','換骨奪胎']}:q.id===45?{...q,q:'事実に即して真理を追究すること'}:q;
+  return {...fixed,term,reading:v?.reading||readings[term]||'',sources:v?.sources||[],kind:'legacy'};
+});
+const existing=new Set(base.map(q=>keyOf(q.cat,q.term)));
+const extra:Q[]=vocabulary.flatMap((v,i)=>{
+  if(existing.has(keyOf(v.cat,v.term)))return [];
+  const read=v.cat==='漢字';
+  const q:Q={id:1000+i,cat:v.cat,q:read?'「'+v.term+'」の読みを選んでください。':v.meaning,a:read?v.reading:v.term,wrong:[],exp:v.meaning+'。',level:read&&v.reading.length<=4?'標準':'発展',term:v.term,reading:v.reading,sources:v.sources,kind:read?'reading':'meaning'};
+  return [q];
+});
+const bank=[...base,...extra];
+const sourced=bank.filter(q=>q.sources.length).length;
+const schools=['入試記録優先','出題記録のみ','全語彙','明治','青山学院','立教','中央','法政'];
+let scope='入試記録優先';
+const esc=(s:string)=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const ruby=(term:string,reading:string)=>reading?'<ruby>'+esc(term)+'<rp>（</rp><rt>'+esc(reading)+'</rt><rp>）</rp></ruby>':esc(term);
+const word=(term:string,cat:string)=>cat==='四字熟語'?ruby(term,readings[term]||''):esc(term);
+const provenance=(q:Q)=>q.sources.length?'<div class="exam-meta"><b>過去問解説掲載 '+q.sources.length+'件</b><div>'+q.sources.map(s=>'<a href="'+esc(s[3])+'" target="_blank" rel="noopener noreferrer">'+esc(s[0]+' '+s[1]+' '+s[2])+'</a>').join(' ・ ')+'</div></div>':'<div class="exam-meta"><b>入試対策補充語彙</b><div>個別の出題年度は未確認</div></div>';
 type RecordItem = {
   tries: number;
   correct: number;
@@ -60,9 +87,9 @@ const stats = () => {
 function home() {
   const s = stats();
   shell(
-    '<section class="hero"><span class="eyebrow">大学入試・現代文</span><h1>語彙で、差をつける。</h1><p>漢字・四字熟語・慣用句を毎日少しずつ。<br>基礎からMARCH想定の発展語彙まで。</p><div class="tag">オリジナル問題 ' +
+    '<section class="hero"><span class="eyebrow">大学入試・現代文</span><h1>語彙で、差をつける。</h1><p>漢字・四字熟語・慣用句を毎日少しずつ。<br>過去問解説の出題語彙を優先。評論語彙・故事成語まで。</p><div class="tag">大学入試対策 ' +
       bank.length +
-      ' 問</div></section><div class="stats">' +
+      ' 問 / 出題記録あり '+sourced+' 問</div></section><div class="stats">' +
       [
         ['解答数', s.attempts],
         ['正答率', s.rate + '%'],
@@ -74,7 +101,7 @@ function home() {
             '<div><small>' + a + '</small><strong>' + b + '</strong></div>'
         )
         .join('') +
-      '</div><section class="panel"><h2>演習を始める</h2><label>出題ジャンル</label><div class="chips" id="categories">' +
+      '</div><section class="panel"><h2>演習を始める</h2><label>出題範囲</label><div class="chips">'+schools.map(x=>'<button class="'+(scope===x?'active':'')+'" data-scope="'+x+'">'+x+'</button>').join('')+'</div><p class="muted">初期設定は出題記録優先。不足分は補充語彙。大学別は公開解説掲載語のみ。</p><label>出題ジャンル</label><div class="chips" id="categories">' +
       cats
         .map(
           x =>
@@ -101,7 +128,7 @@ function home() {
         )
         .join('') +
       '</div><label>問題数</label><div class="chips">' +
-      [5, 10, 20, 1000]
+      [5, 10, 20, 50, 1000]
         .map(
           x =>
             '<button class="' +
@@ -134,8 +161,9 @@ function home() {
           );
         })
         .join('') +
-      '<button class="quiet" id="browse">全問題・解説一覧 →</button></section><footer>非公式・オリジナル教材。過去問の実測頻度に基づく分類ではありません。学習履歴はこのブラウザに保存されます。</footer>'
+      '<button class="quiet" id="browse">全問題・解説一覧 →</button></section><footer>非公式教材・独自問題。出題記録は公開解説に基づき、設問と選択肢の語を含みます。確認件数は全入試の実測頻度ではありません。学習履歴はこのブラウザに保存されます。</footer>'
   );
+  root.querySelectorAll<HTMLButtonElement>('[data-scope]').forEach(b=>b.onclick=()=>{scope=b.dataset.scope!;home();});
   root.querySelectorAll<HTMLButtonElement>('[data-cat]').forEach(
     b =>
       (b.onclick = () => {
@@ -166,7 +194,7 @@ function start(review: boolean) {
     review
       ? records[q.id]?.missed
       : (category === 'すべて' || q.cat === category) &&
-        (level === 'すべて' || q.level === level)
+        (level === 'すべて' || q.level === level) && (scope==='出題記録のみ'?q.sources.length>0:schools.slice(3).includes(scope)?q.sources.some(s=>s[0]===scope):true)
   );
   if (!pool.length) {
     shell(
@@ -176,7 +204,9 @@ function start(review: boolean) {
     return;
   }
   mode = review ? '復習' : '演習';
-  list = shuffle(pool).slice(0, review ? pool.length : count);
+  const ordered=shuffle(pool);
+  if(!review&&scope==='入試記録優先')ordered.sort((a,b)=>Number(b.sources.length>0)-Number(a.sources.length>0));
+  list=ordered.slice(0,review?pool.length:count);
   pos = 0;
   score = 0;
   missed = [];
@@ -186,7 +216,15 @@ function prepare() {
   answered = false;
   selected = '';
   const q = list[pos];
-  options = shuffle([q.a, ...q.wrong]);
+  if(q.kind==='legacy') options=shuffle([q.a,...q.wrong]);
+  else if(q.kind==='reading'){
+    const near=vocabulary.filter(v=>v.cat==='漢字'&&v.reading!==q.a&&Math.abs(v.reading.length-q.a.length)<=1).map(v=>v.reading);
+    const fallback=vocabulary.filter(v=>v.cat==='漢字'&&v.reading!==q.a).map(v=>v.reading);
+    options=shuffle([q.a,...[...new Set([...shuffle(near),...shuffle(fallback)])].slice(0,3)]);
+  }else{
+    const candidates=bank.filter(v=>v.cat===q.cat&&v.term!==q.term&&v.exp!==q.exp).map(v=>v.term);
+    options=shuffle([q.a,...[...new Set(shuffle(candidates))].slice(0,3)]);
+  }
   quiz();
 }
 function quiz() {
@@ -231,7 +269,7 @@ function quiz() {
             '"><span>' +
             String.fromCharCode(65 + i) +
             '</span>' +
-            o +
+            word(o,q.cat) +
             '</button>'
         )
         .join('') +
@@ -242,10 +280,11 @@ function quiz() {
           '"><b>' +
           (selected === q.a ? '正解！' : '不正解') +
           '</b><p>正答：' +
-          q.a +
+          word(q.a,q.cat) +
+          (q.kind==='reading'?'（'+esc(q.term)+'）':'') +
           '</p><p>' +
-          q.exp +
-          '</p></div><button id="next" class="primary">' +
+          esc(q.exp) +
+          '</p>'+provenance(q)+'</div><button id="next" class="primary">' +
           (pos + 1 === list.length ? '結果を見る' : '次の問題 →') +
           '</button>'
         : '') +
@@ -304,10 +343,10 @@ function result() {
                 '<article><b>' +
                 q.q +
                 '</b><p>' +
-                q.a +
+                ruby(q.term,q.reading) +
                 ' — ' +
-                q.exp +
-                '</p></article>'
+                esc(q.exp) +
+                '</p>'+provenance(q)+'</article>'
             )
             .join('') +
           '</section>'
@@ -329,12 +368,12 @@ function result() {
 }
 function browse() {
   shell(
-    '<section class="panel"><h2>全問題・解説一覧</h2><input id="search" placeholder="語句・意味で検索" aria-label="検索"><div id="items"></div></section>'
+    '<section class="panel"><h2>全問題・解説一覧</h2><input id="search" placeholder="語句・読み・意味・大学名で検索" aria-label="検索"><div id="items"></div></section>'
   );
   const show = (s: string) => {
     document.getElementById('items')!.innerHTML =
       bank
-        .filter(q => [q.q, q.a, q.exp, q.cat].join(' ').includes(s))
+        .filter(q => [q.q,q.term,q.reading,q.a,q.exp,q.cat,...q.sources.map(x=>x.slice(0,3).join(' '))].join(' ').includes(s)).sort((a,b)=>b.sources.length-a.sources.length)
         .map(
           q =>
             '<article><small>' +
@@ -342,12 +381,12 @@ function browse() {
             ' / ' +
             q.level +
             '</small><h3>' +
-            q.a +
+            ruby(q.term,q.reading) +
             '</h3><p>' +
-            q.q +
+            esc(q.q) +
             '</p><p>' +
-            q.exp +
-            '</p></article>'
+            esc(q.exp) +
+            '</p>'+provenance(q)+'</article>'
         )
         .join('') || '<p>該当する問題がありません。</p>';
   };

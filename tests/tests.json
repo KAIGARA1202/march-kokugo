@@ -1,0 +1,65 @@
+[
+  {
+    "name": "Complete quiz",
+    "sanity": true,
+    "viewport": "desktop",
+    "covers": [
+      "category selection",
+      "difficulty selection",
+      "count selection",
+      "answer grading",
+      "explanation",
+      "session result"
+    ],
+    "description": "Complete a five-question kanji quiz.",
+    "steps": [
+      "Select 漢字, 標準 and 5問",
+      "Click 演習スタート",
+      "Answer each of the five questions, verify the explanation appears, then advance"
+    ],
+    "expected": "演習終了 and a score out of 5 are visible."
+  },
+  {
+    "name": "Missed review persists",
+    "viewport": "mobile",
+    "covers": ["wrong answer persistence", "review mode", "retry"],
+    "description": "A wrong answer remains available after refresh.",
+    "steps": [
+      "Start a quiz",
+      "Select an intentionally incorrect answer",
+      "Click ホーム",
+      "Refresh the page",
+      "Open 間違えた問題を復習",
+      "Answer correctly and view the result"
+    ],
+    "expected": "The missed question is available after refresh and a review result is shown."
+  },
+  {
+    "name": "Empty review guardrail",
+    "viewport": "desktop",
+    "covers": ["empty review", "home navigation"],
+    "description": "Fresh learners see a useful empty state.",
+    "steps": [
+      "On a fresh browser open 間違えた問題を復習",
+      "Click ホームに戻る"
+    ],
+    "expected": "Home shows the quiz settings and no error."
+  },
+  {
+    "name": "Browse and search",
+    "viewport": "mobile",
+    "covers": [
+      "question bank",
+      "search",
+      "progress display",
+      "mobile controls"
+    ],
+    "description": "Search for a known term in the question bank.",
+    "steps": [
+      "Open 全問題・解説一覧",
+      "Search for 温故知新",
+      "Clear search and search for a nonsensical string"
+    ],
+    "expected": "The known term and explanation appear for the first search; the second displays no matching questions."
+  }
+]

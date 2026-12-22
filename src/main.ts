@@ -13,11 +13,22 @@ const base:Q[] = legacy.map(q=>{
   const fixed=q.id===49?{...q,wrong:['異口同音','一意専心','換骨奪胎']}:q.id===45?{...q,q:'事実に即して真理を追究すること'}:q;
   return {...fixed,term,reading:v?.reading||readings[term]||'',sources:v?.sources||[],kind:'legacy'};
 });
+// Reading questions test only the marked kanji, not the visible okurigana.
+const kanaOnly=(s:string)=>/^[ぁ-ゖ]+$/.test(s);
+const readingTarget=(term:string,reading:string)=>{
+  if(term==='殊の外')return {prompt:'【殊】の外',answer:'こと'};
+  const m=term.match(/^([一-龯々]+)([ぁ-ゖ]+)$/);
+  if(m&&reading.endsWith(m[2])&&reading.length>m[2].length){
+    return {prompt:'【'+m[1]+'】'+m[2],answer:reading.slice(0,-m[2].length)};
+  }
+  return {prompt:'【'+term+'】',answer:reading};
+};
 const existing=new Set(base.map(q=>keyOf(q.cat,q.term)));
 const extra:Q[]=vocabulary.flatMap((v,i)=>{
   if(existing.has(keyOf(v.cat,v.term)))return [];
   const read=v.cat==='漢字';
-  const q:Q={id:1000+i,cat:v.cat,q:read?'「'+v.term+'」の読みを選んでください。':v.meaning,a:read?v.reading:v.term,wrong:[],exp:v.meaning+'。',level:read&&v.reading.length<=4?'標準':'発展',term:v.term,reading:v.reading,sources:v.sources,kind:read?'reading':'meaning'};
+  const target=readingTarget(v.term,v.reading);
+  const q:Q={id:1000+i,cat:v.cat,q:read?target.prompt+' の読み':v.meaning,a:read?target.answer:v.term,wrong:[],exp:v.meaning+'。',level:read&&v.reading.length<=4?'標準':'発展',term:v.term,reading:v.reading,sources:v.sources,kind:read?'reading':'meaning'};
   return [q];
 });
 const bank=[...base,...extra];
@@ -218,8 +229,9 @@ function prepare() {
   const q = list[pos];
   if(q.kind==='legacy') options=shuffle([q.a,...q.wrong]);
   else if(q.kind==='reading'){
-    const near=vocabulary.filter(v=>v.cat==='漢字'&&v.reading!==q.a&&Math.abs(v.reading.length-q.a.length)<=1).map(v=>v.reading);
-    const fallback=vocabulary.filter(v=>v.cat==='漢字'&&v.reading!==q.a).map(v=>v.reading);
+    const all=vocabulary.filter(v=>v.cat==='漢字').map(v=>readingTarget(v.term,v.reading).answer).filter(r=>kanaOnly(r)&&r!==q.a);
+    const near=all.filter(r=>Math.abs(r.length-q.a.length)<=1);
+    const fallback=all;
     options=shuffle([q.a,...[...new Set([...shuffle(near),...shuffle(fallback)])].slice(0,3)]);
   }else{
     const candidates=bank.filter(v=>v.cat===q.cat&&v.term!==q.term&&v.exp!==q.exp).map(v=>v.term);
@@ -246,7 +258,7 @@ function quiz() {
       String(pos + 1).padStart(2, '0') +
       '</span><p class="instruction">' +
       (q.cat === '漢字'
-        ? '正しい漢字・読みを選んでください。'
+        ? (q.kind==='reading'||(q.kind==='legacy'&&kanaOnly(q.a))?'【　】内の漢字の読みを、ひらがなで選んでください。':'正しい漢字を選んでください。')
         : '文脈・意味に合う語句を選んでください。') +
       '</p><h2>' +
       q.q +
@@ -281,7 +293,7 @@ function quiz() {
           (selected === q.a ? '正解！' : '不正解') +
           '</b><p>正答：' +
           word(q.a,q.cat) +
-          (q.kind==='reading'?'（'+esc(q.term)+'）':'') +
+          (q.kind==='reading'?'（'+ruby(q.term,q.reading)+'）':'') +
           '</p><p>' +
           esc(q.exp) +
           '</p>'+provenance(q)+'</div><button id="next" class="primary">' +

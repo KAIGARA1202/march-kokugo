@@ -348,3 +348,10 @@ body { background: #000; }
 article { border-color: #303633; }
 input { background: #181b19; border-color: #414b44; color: #f2f4f3; }
 input::placeholder { color: #a0aaa3; }
+
+/* Furigana and provenance */
+ruby { ruby-position: over; line-height: 1.9; }
+rt { font-size: .58em; font-weight: 500; color: inherit; }
+.exam-meta { font-size: 12px; margin-top: 12px; padding-top: 9px; border-top: 1px solid #727b7750; overflow-wrap: anywhere; line-height: 1.75; }
+.exam-meta a { color: #a6dfc2; text-decoration: underline; text-underline-offset: 3px; }
+.answer { line-height: 1.75; }

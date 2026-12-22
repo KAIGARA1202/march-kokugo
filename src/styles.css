@@ -317,3 +317,34 @@ button:focus-visible {
     padding: 26px;
   }
 }
+
+/* OLED-friendly dark theme */
+:root {
+  color-scheme: dark;
+  color: #f2f4f3;
+  background: #000;
+}
+body { background: #000; }
+.brand small, .stats small, label, .progresslabel,
+.instruction, .muted, footer, article small { color: #a6b2ad; }
+.hero { background: #10271f; border: 1px solid #28463b; }
+.hero p { color: #d0e1d8; }
+.eyebrow { color: #93c6ae; }
+.stats div, .panel { background: #101111; border-color: #292e2b; }
+.chips button { background: #191d1b; border-color: #353d38; color: #e2e8e4; }
+.chips button.active { background: #233e32; border-color: #72bd99; color: #bce9d2; }
+.primary { background: #28654e; color: #fff; }
+.secondary { background: #202c26; color: #c1e9d4; }
+.quiet, .big { color: #a6dfc2; }
+.track { background: #282e2a; }
+.track i { background: #75c29d; }
+.answer { background: #191b1a; border-color: #373d39; color: #f2f4f3; }
+.answer span { background: #303a34; color: #d0e3d7; }
+.answer.correct { background: #142d20; border-color: #69b889; color: #b9f2cb; }
+.answer.incorrect { background: #351c1c; border-color: #c97676; color: #ffd0cc; }
+.answer:disabled { opacity: 1; }
+.feedback { background: #14291e; color: #e0f5e7; }
+.feedback.bad { background: #321d1c; color: #ffe0dc; }
+article { border-color: #303633; }
+input { background: #181b19; border-color: #414b44; color: #f2f4f3; }
+input::placeholder { color: #a0aaa3; }

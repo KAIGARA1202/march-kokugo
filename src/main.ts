@@ -1,6 +1,6 @@
 import './styles.css';
 import legacy from './questions';
-import { vocabulary, legacyReadings, type ExamSource } from './exam-data';
+import { vocabulary, legacyReadings, textbookPages, type ExamSource } from './exam-data';
 import { readingDistractors, meaningGroups, meaningDistractors } from './distractors';
 
 type Q = { id:number; cat:string; q:string; a:string; wrong:string[]; exp:string; level:string; term:string; reading:string; sources:ExamSource[]; kind:'legacy'|'reading'|'meaning' };
@@ -36,12 +36,14 @@ const extra:Q[]=vocabulary.flatMap((v,i)=>{
 });
 const bank=[...base,...extra];
 const sourced=bank.filter(q=>q.sources.length).length;
-const schools=['入試記録優先','出題記録のみ','全語彙','明治','青山学院','立教','中央','法政'];
+const schools=['入試記録優先','出題記録のみ','全語彙','明治','青山学院','立教','中央','法政','追加教材'];
+const fromTextbook=(q:Q)=>q.cat==='四字熟語'&&!!textbookPages[q.term]?.length;
 let scope='入試記録優先';
 const esc=(s:string)=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 const ruby=(term:string,reading:string)=>reading?'<ruby>'+esc(term)+'<rp>（</rp><rt>'+esc(reading)+'</rt><rp>）</rp></ruby>':esc(term);
 const word=(term:string,cat:string)=>cat==='四字熟語'?ruby(term,readings[term]||''):esc(term);
-const provenance=(q:Q)=>q.sources.length?'<div class="exam-meta"><b>過去問解説掲載 '+q.sources.length+'件（語句の記録・選択肢は独自作成）</b><div>'+q.sources.map(s=>'<a href="'+esc(s[3])+'" target="_blank" rel="noopener noreferrer">'+esc(s[0]+' '+s[1]+' '+s[2])+'</a>').join(' ・ ')+'</div></div>':'<div class="exam-meta"><b>入試対策補充語彙</b><div>個別の出題年度は未確認</div></div>';
+const examProvenance=(q:Q)=>q.sources.length?'<div class="exam-meta"><b>過去問解説掲載 '+q.sources.length+'件（語句の記録・選択肢は独自作成）</b><div>'+q.sources.map(s=>'<a href="'+esc(s[3])+'" target="_blank" rel="noopener noreferrer">'+esc(s[0]+' '+s[1]+' '+s[2])+'</a>').join(' ・ ')+'</div></div>':'<div class="exam-meta"><b>入試対策補充語彙</b><div>個別の出題年度は未確認</div></div>';
+const provenance=(q:Q)=>examProvenance(q)+(fromTextbook(q)?'<div class="exam-meta"><b>追加教材・第3章 四字熟語</b><div>掲載ページ：'+textbookPages[q.term].join('・')+'</div></div>':'');
 type RecordItem = {
   tries: number;
   correct: number;
@@ -115,7 +117,7 @@ function home() {
             '<div><small>' + a + '</small><strong>' + b + '</strong></div>'
         )
         .join('') +
-      '</div><section class="panel"><h2>演習を始める</h2><label>出題範囲</label><div class="chips">'+schools.map(x=>'<button class="'+(scope===x?'active':'')+'" data-scope="'+x+'">'+x+'</button>').join('')+'</div><p class="muted">初期設定は出題記録優先。不足分は補充語彙。大学別は公開解説掲載語のみ。</p><label>出題ジャンル</label><div class="chips" id="categories">' +
+      '</div><section class="panel"><h2>演習を始める</h2><label>出題範囲</label><div class="chips">'+schools.map(x=>'<button class="'+(scope===x?'active':'')+'" data-scope="'+x+'">'+x+'</button>').join('')+'</div><p class="muted">初期設定は過去問記録、次に追加教材を優先。追加教材では第3章の掲載語を演習できます。大学別は公開解説掲載語のみ。</p><label>出題ジャンル</label><div class="chips" id="categories">' +
       cats
         .map(
           x =>
@@ -208,7 +210,7 @@ function start(review: boolean) {
     review
       ? records[q.id]?.missed
       : (category === 'すべて' || q.cat === category) &&
-        (level === 'すべて' || q.level === level) && (scope==='出題記録のみ'?q.sources.length>0:schools.slice(3).includes(scope)?q.sources.some(s=>s[0]===scope):true)
+        (level === 'すべて' || q.level === level) && (scope==='出題記録のみ'?q.sources.length>0:scope==='追加教材'?fromTextbook(q):schools.slice(3).includes(scope)?q.sources.some(s=>s[0]===scope):true)
   );
   if (!pool.length) {
     shell(
@@ -219,7 +221,7 @@ function start(review: boolean) {
   }
   mode = review ? '復習' : '演習';
   const ordered=shuffle(pool);
-  if(!review&&scope==='入試記録優先')ordered.sort((a,b)=>Number(b.sources.length>0)-Number(a.sources.length>0));
+  if(!review&&scope==='入試記録優先')ordered.sort((a,b)=>(Number(b.sources.length>0)*2+Number(fromTextbook(b)))-(Number(a.sources.length>0)*2+Number(fromTextbook(a))));
   list=ordered.slice(0,review?pool.length:count);
   pos = 0;
   score = 0;
@@ -277,6 +279,19 @@ function readingChoices(q:Q){
  return shuffle([q.a,...pool.slice(0,3)]);
 }
 const synonymSets=[
+ ['一心不乱','一意専心','無我夢中'],
+ ['徹頭徹尾','首尾一貫'],
+ ['暗中模索','五里霧中'],
+ ['厚顔無恥','傍若無人'],
+ ['同工異曲','大同小異'],
+ ['針小棒大','大言壮語'],
+ ['一進一退','紆余曲折'],
+ ['七転八倒','周章狼狽'],
+ ['沈思黙考','深謀遠慮'],
+ ['当意即妙','臨機応変'],
+ ['広大無辺','広大無限'],
+ ['博覧強記','飛耳長目'],
+ ['会者定離','諸行無常'],
  ['馬が合う','気の置けない','気が置けない'],
  ['気の置けない','気が置けない'],['猫に小判','豚に真珠','馬の耳に念仏'],
  ['河童の川流れ','弘法にも筆の誤り'],['肝に銘じる','胸に刻む'],
@@ -293,6 +308,58 @@ const synonymSets=[
  ['自暴自棄','意気消沈'],['一蓮托生','水魚之交'],['腹を据える','腹をくくる']
 ];
 const extraMeaningGroups=[
+ ['当意即妙','臨機応変','単刀直入','電光石火','理路整然'],
+ ['同工異曲','大同小異','千差万別','異口同音','同床異夢'],
+ ['暗中模索','五里霧中','試行錯誤','右往左往','沈思黙考'],
+ ['自縄自縛','自業自得','自暴自棄','自家撞着','因果応報'],
+ ['博覧強記','飛耳長目','温故知新','博学多才','一知半解'],
+ ['百家争鳴','甲論乙駁','異口同音','群雄割拠','満場一致'],
+ ['大義名分','金科玉条','公明正大','理非曲直','我田引水'],
+ ['一心不乱','一意専心','無我夢中','堅忍不抜','粉骨砕身'],
+ ['茫然自失','意気消沈','周章狼狽','疑心暗鬼','戦々恐々'],
+ ['厚顔無恥','夜郎自大','傍若無人','自画自賛','大言壮語'],
+ ['広大無辺','森羅万象','津々浦々','縦横無尽','一衣帯水'],
+ ['無為自然','和光同塵','悠々自適','晴耕雨読','不易流行'],
+ ['秋霜烈日','信賞必罰','勧善懲悪','公明正大','情状酌量'],
+ ['堅忍不抜','隠忍自重','臥薪嘗胆','七転八起','粉骨砕身'],
+ ['徹頭徹尾','首尾一貫','言行一致','一意専心','理路整然'],
+ ['絶体絶命','危機一髪','一触即発','四面楚歌','前途多難'],
+ ['一日千秋','千載一遇','一朝一夕','一期一会','一陽来復'],
+ ['一粒万倍','一攫千金','一石二鳥','九牛一毛','二束三文'],
+ ['意味深長','理路整然','美辞麗句','支離滅裂','片言隻句'],
+ ['唯一無二','空前絶後','一騎当千','一意専心','前代未聞'],
+ ['九牛一毛','一粒万倍','二束三文','一攫千金','一石二鳥'],
+ ['千変万化','有為転変','千差万別','十人十色','離合集散'],
+ ['三拝九拝','平身低頭','阿諛追従','唯々諾々','温文爾雅'],
+ ['荒唐無稽','牽強付会','支離滅裂','大言壮語','自家撞着'],
+ ['言語道断','荒唐無稽','大言壮語','巧言令色','厚顔無恥'],
+ ['金科玉条','旧習墨守','大義名分','杓子定規','信賞必罰'],
+ ['閑話休題','単刀直入','片言隻句','意味深長','理路整然'],
+ ['一目瞭然','意味深長','理路整然','暗中模索','虚心坦懐'],
+ ['不即不離','同床異夢','一蓮托生','呉越同舟','和衷協同'],
+ ['一騎当千','八面六臂','獅子奮迅','大器晩成','群雄割拠'],
+ ['会者定離','一期一会','因果応報','盛者必衰','輪廻転生'],
+ ['信賞必罰','勧善懲悪','情状酌量','因果応報','秋霜烈日'],
+ ['多情多感','喜怒哀楽','天真爛漫','一喜一憂','虚心坦懐'],
+ ['右顧左眄','右往左往','優柔不断','独断専行','周章狼狽'],
+ ['七転八倒','七転八起','右往左往','周章狼狽','自暴自棄'],
+ ['周章狼狽','茫然自失','右顧左眄','戦々恐々','意気消沈'],
+ ['紆余曲折','一進一退','試行錯誤','前途多難','朝令暮改'],
+ ['喧々囂々','甲論乙駁','百家争鳴','異口同音','大言壮語'],
+ ['枝葉末節','本末転倒','九牛一毛','片言隻句','意味深長'],
+ ['片言隻句','美辞麗句','意味深長','針小棒大','言語道断'],
+ ['針小棒大','大言壮語','美辞麗句','荒唐無稽','我田引水'],
+ ['有象無象','森羅万象','玉石混交','老若男女','百花繚乱'],
+ ['面従腹背','唯々諾々','付和雷同','異口同音','言行一致'],
+ ['二者択一','取捨選択','二律背反','一得一失','一石二鳥'],
+ ['軽薄短小','無味乾燥','片言隻句','美辞麗句','意味深長'],
+ ['隠忍自重','堅忍不抜','泰然自若','軽挙妄動','臥薪嘗胆'],
+ ['一得一失','一石二鳥','一進一退','二律背反','二者択一'],
+ ['沈思黙考','深謀遠慮','熟慮断行','暗中模索','虚心坦懐'],
+ ['理非曲直','理路整然','大義名分','公明正大','本末転倒'],
+ ['一進一退','一得一失','紆余曲折','日進月歩','朝令暮改'],
+ ['一期一会','一日千秋','千載一遇','会者定離','一朝一夕'],
+ ['取捨選択','二者択一','適材適所','試行錯誤','熟慮断行'],
  ['応急措置','臨機応変','朝令暮改','試行錯誤','危機一髪'],
  ['離れ業を演じる','群を抜く','鼻を明かす','頭角を現す','腕を買う'],
  ['同工異曲','大同小異','一視同仁','十人十色','千差万別']

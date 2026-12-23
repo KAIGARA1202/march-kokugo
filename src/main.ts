@@ -1,6 +1,7 @@
 import './styles.css';
 import legacy from './questions';
 import { vocabulary, legacyReadings, type ExamSource } from './exam-data';
+import { readingDistractors, meaningGroups, meaningDistractors } from './distractors';
 
 type Q = { id:number; cat:string; q:string; a:string; wrong:string[]; exp:string; level:string; term:string; reading:string; sources:ExamSource[]; kind:'legacy'|'reading'|'meaning' };
 const keyOf = (cat:string,term:string) => cat+'|'+term;
@@ -10,7 +11,7 @@ for(const v of vocabulary) if(v.cat==='四字熟語') readings[v.term]=v.reading
 const base:Q[] = legacy.map(q=>{
   const term=q.cat==='漢字'&&q.q.endsWith('の読み')?q.q.slice(1,q.q.indexOf('】')):q.a;
   const v=byTerm.get(keyOf(q.cat,term));
-  const fixed=q.id===49?{...q,wrong:['異口同音','一意専心','換骨奪胎']}:q.id===45?{...q,q:'事実に即して真理を追究すること'}:q;
+  const fixed=q.id===49?{...q,wrong:['異口同音','一意専心','換骨奪胎']}:q.id===45?{...q,q:'事実に即して真理を追究すること'}:q.id===1?{...q,wrong:['付く','就く','尽く']}:q.id===34?{...q,wrong:['縦横無尽','理路整然','自由奔放']}:q.id===39?{...q,wrong:['温故知新','不易流行','日進月歩']}:q.id===88?{...q,q:'それまでの態度や評価を急に正反対に変える'}:q;
   return {...fixed,term,reading:v?.reading||readings[term]||'',sources:v?.sources||[],kind:'legacy'};
 });
 // Reading questions test only the marked kanji, not the visible okurigana.
@@ -28,7 +29,9 @@ const extra:Q[]=vocabulary.flatMap((v,i)=>{
   if(existing.has(keyOf(v.cat,v.term)))return [];
   const read=v.cat==='漢字';
   const target=readingTarget(v.term,v.reading);
-  const q:Q={id:1000+i,cat:v.cat,q:read?target.prompt+' の読み':v.meaning,a:read?target.answer:v.term,wrong:[],exp:v.meaning+'。',level:read&&v.reading.length<=4?'標準':'発展',term:v.term,reading:v.reading,sources:v.sources,kind:read?'reading':'meaning'};
+  const gloss=v.term==='危機一髪'?'ほんのわずかな差で重大な危険に陥りそうな瀬戸際':v.term==='意気揚々'?'成功などを誇らしげに感じ、得意になっている様子':v.meaning;
+  const prompt=v.term==='建立'?'寺院を【建立】する':target.prompt+' の読み';
+  const q:Q={id:1000+i,cat:v.cat,q:read?prompt:gloss,a:read?target.answer:v.term,wrong:[],exp:gloss+'。',level:read&&v.reading.length<=4?'標準':'発展',term:v.term,reading:v.reading,sources:v.sources,kind:read?'reading':'meaning'};
   return [q];
 });
 const bank=[...base,...extra];
@@ -38,7 +41,7 @@ let scope='入試記録優先';
 const esc=(s:string)=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 const ruby=(term:string,reading:string)=>reading?'<ruby>'+esc(term)+'<rp>（</rp><rt>'+esc(reading)+'</rt><rp>）</rp></ruby>':esc(term);
 const word=(term:string,cat:string)=>cat==='四字熟語'?ruby(term,readings[term]||''):esc(term);
-const provenance=(q:Q)=>q.sources.length?'<div class="exam-meta"><b>過去問解説掲載 '+q.sources.length+'件</b><div>'+q.sources.map(s=>'<a href="'+esc(s[3])+'" target="_blank" rel="noopener noreferrer">'+esc(s[0]+' '+s[1]+' '+s[2])+'</a>').join(' ・ ')+'</div></div>':'<div class="exam-meta"><b>入試対策補充語彙</b><div>個別の出題年度は未確認</div></div>';
+const provenance=(q:Q)=>q.sources.length?'<div class="exam-meta"><b>過去問解説掲載 '+q.sources.length+'件（語句の記録・選択肢は独自作成）</b><div>'+q.sources.map(s=>'<a href="'+esc(s[3])+'" target="_blank" rel="noopener noreferrer">'+esc(s[0]+' '+s[1]+' '+s[2])+'</a>').join(' ・ ')+'</div></div>':'<div class="exam-meta"><b>入試対策補充語彙</b><div>個別の出題年度は未確認</div></div>';
 type RecordItem = {
   tries: number;
   correct: number;
@@ -223,20 +226,101 @@ function start(review: boolean) {
   missed = [];
   prepare();
 }
+// Keep answer choices original and plausible; a source record describes the
+// vocabulary's appearance, not the historical exam's exact distractors.
+const unique=(xs:string[])=>[...new Set(xs)];
+const prohibitedReadings:Record<string,string[]>={
+ '垂涎':['すいえん'],'憧憬':['しょうけい','どうけい'],'覆す':['ひるがえ','かえ'],
+ '風聞':['ふうもん'],'遡及':['さっきゅう'],'墨守':['もくしゅ'],'建立':['けんりつ'],
+ '災厄':['さいあく'],'凡例':['ぼんれい'],'訃音':['ふおん'],'歯牙':['しげ']
+};
+const readingOverride:Record<string,string[]>={
+ '垂涎':['すいせん','すいけん','すいねん'],
+ '憧憬':['どうきょう','しょうきょう','どうぎょう'],
+ '覆す':['くつかえ','くつがや','くつがえら'],
+ '風聞':['ふぶん','ふうぼん','ふうびん'],
+ '建立':['こんりつ','けんりゅう','けんりょう'],
+ '災厄':['さいえき','さいがく','さいかく'],
+ '凡例':['はんり','はんりょう','はんらい'],
+ '訃音':['ほいん','ふね','ふおう'],
+ '歯牙':['しき','しか','しけ'],
+ '概ね':['おおよ','おおか','おも'],
+ '培う':['やしな','はぐく','つくろ'],
+ '斡旋':['かんせん','あっぜん','あっさい']
+};
+const soundPairs=[
+ 'かが','きぎ','くぐ','けげ','こご','さざ','しじ','すず','せぜ','そぞ','ただ','ちぢ','つづ','てで','とど','はばぱ','ひびぴ','ふぶぷ','へべぺ','ほぼぽ','あお','いう','うお','えい','おう','やゃ','ゆゅ','よょ','つっ','んつ','んく','きし','くつ','えお','らり','りる','せし','けき','けこ','てち','とつ','めね','れね','まな','みび','ろる'
+];
+const editDistance=(a:string,b:string)=>{
+ const dp=Array.from({length:a.length+1},(_,i)=>i);
+ for(let j=1;j<=b.length;j++){let prev=dp[0];dp[0]=j;for(let i=1;i<=a.length;i++){const old=dp[i];dp[i]=Math.min(dp[i]+1,dp[i-1]+1,prev+Number(a[i-1]!==b[j-1]));prev=old;}}
+ return dp[a.length];
+};
+const variants=(a:string)=>{
+ const r:string[]=[];
+ for(let i=0;i<a.length;i++){
+   for(const g of soundPairs)if(g.includes(a[i]))for(const c of g)if(c!==a[i])r.push(a.slice(0,i)+c+a.slice(i+1));
+   if(a[i]==='う'&&i>0)r.push(a.slice(0,i)+a.slice(i+1));
+ }
+ return unique(r).filter(x=>kanaOnly(x)&&!(/^[ゃゅょっん]|[ゃゅょっ]{2}|っ$/.test(x)));
+};
+function readingChoices(q:Q){
+ const banned=new Set([q.a,...(prohibitedReadings[q.term]||[])]);
+ const valid=(x:string)=>kanaOnly(x)&&!banned.has(x)&&Math.abs(x.length-q.a.length)<=2;
+ const manual=readingOverride[q.term]||(readingDistractors[q.term]?.a===q.a?readingDistractors[q.term].wrong:[]);
+ // Rank real pronunciations by edit distance; artificial candidates differ by one sound.
+ const all=unique(vocabulary.filter(v=>v.cat==='漢字').map(v=>readingTarget(v.term,v.reading).answer)).filter(valid);
+ const close=all.filter(x=>editDistance(q.a,x)===1);
+ const near=variants(q.a).filter(valid);
+ const rest=all.sort((a,b)=>editDistance(q.a,a)-editDistance(q.a,b));
+ const pool=unique([...manual.filter(valid),...shuffle(close),...shuffle(near),...rest]);
+ return shuffle([q.a,...pool.slice(0,3)]);
+}
+const synonymSets=[
+ ['馬が合う','気の置けない','気が置けない'],
+ ['気の置けない','気が置けない'],['猫に小判','豚に真珠','馬の耳に念仏'],
+ ['河童の川流れ','弘法にも筆の誤り'],['肝に銘じる','胸に刻む'],
+ ['骨を折る','身を粉にする'],['藪から棒','青天の霹靂','瓢箪から駒'],
+ ['渡りに船','棚から牡丹餅','けがの功名'],['悠々自適','晴耕雨読'],
+ ['天衣無縫','天真爛漫'],['剛毅木訥','質実剛健'],['諸行無常','有為転変'],
+ ['十人十色','千差万別'],['空前絶後','前代未聞'],['拱手傍観','冷眼傍観'],
+ ['孤立無援','四面楚歌'],['紺屋の白袴','医者の不養生'],
+ ['阿諛追従','巧言令色'],['付和雷同','唯々諾々'],['一意専心','無我夢中'],
+ ['意気揚々','意気軒昂','喜色満面'],['八面六臂','獅子奮迅'],
+ ['一刀両断','快刀乱麻'],['自給自足','独立独歩'],['青菜に塩','肩を落とす','色を失う'],
+ ['溜飲を下げる','肩の荷が下りる','胸をなで下ろす'],
+ ['尾ひれを付ける','話を盛る'],['手をこまねく','拱手傍観'],
+ ['自暴自棄','意気消沈'],['一蓮托生','水魚之交'],['腹を据える','腹をくくる']
+];
+const extraMeaningGroups=[
+ ['応急措置','臨機応変','朝令暮改','試行錯誤','危機一髪'],
+ ['離れ業を演じる','群を抜く','鼻を明かす','頭角を現す','腕を買う'],
+ ['同工異曲','大同小異','一視同仁','十人十色','千差万別']
+];
+function meaningChoices(q:Q){
+ const banned=new Set([q.a,...synonymSets.filter(g=>g.includes(q.a)).flat()]);
+ const known=new Set(bank.filter(v=>v.cat===q.cat&&v.exp!==q.exp).map(v=>v.term));
+ const valid=(x:string)=>known.has(x)&&!banned.has(x);
+ const explicit=(meaningDistractors[q.term]||[]).filter(valid);
+ const groups=[...meaningGroups,...extraMeaningGroups].filter(g=>g.includes(q.term));
+ // Prefer a curated group, then shared kanji; never choose a synonym on purpose.
+ const grouped=unique(groups.flat()).filter(valid);
+ const common=(a:string,b:string)=>[...new Set(a.match(/[一-龯々]/g)||[])].filter(c=>b.includes(c)).length;
+ const score=(x:string)=>common(x,q.term)*3-Math.abs(x.length-q.term.length);
+ const rank=(a:string,b:string)=>score(b)-score(a);
+ const related=shuffle(grouped).sort(rank);
+ const fallback=shuffle([...known].filter(valid)).sort(rank);
+ return shuffle([q.a,...unique([...explicit,...related,...fallback]).slice(0,3)]);
+}
 function prepare() {
   answered = false;
   selected = '';
   const q = list[pos];
-  if(q.kind==='legacy') options=shuffle([q.a,...q.wrong]);
-  else if(q.kind==='reading'){
-    const all=vocabulary.filter(v=>v.cat==='漢字').map(v=>readingTarget(v.term,v.reading).answer).filter(r=>kanaOnly(r)&&r!==q.a);
-    const near=all.filter(r=>Math.abs(r.length-q.a.length)<=1);
-    const fallback=all;
-    options=shuffle([q.a,...[...new Set([...shuffle(near),...shuffle(fallback)])].slice(0,3)]);
-  }else{
-    const candidates=bank.filter(v=>v.cat===q.cat&&v.term!==q.term&&v.exp!==q.exp).map(v=>v.term);
-    options=shuffle([q.a,...[...new Set(shuffle(candidates))].slice(0,3)]);
-  }
+  if(q.kind==='legacy') {
+    // Existing authored choices remain unless a specific ambiguity was fixed.
+    options=shuffle([q.a,...q.wrong]);
+  } else if(q.kind==='reading') options=readingChoices(q);
+  else options=meaningChoices(q);
   quiz();
 }
 function quiz() {
